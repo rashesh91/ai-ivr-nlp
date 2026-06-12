@@ -1,0 +1,45 @@
+nlp:
+  image: ghcr.io/rashesh91/ai-ivr-nlp/nlp:latest
+  replicas: 2
+  port: 8080
+  env:
+    OLLAMA_URL: http://ollama-service:11434
+    OLLAMA_MODEL: mistral:7b
+    WHISPER_URL: http://whisper-service:8001
+    CONFIDENCE_THRESHOLD: "0.65"
+  resources:
+    requests: {cpu: 200m, memory: 256Mi}
+    limits:   {cpu: 1000m, memory: 512Mi}
+
+whisper:
+  image: ghcr.io/rashesh91/ai-ivr-nlp/whisper:latest
+  replicas: 1
+  port: 8001
+  model: small
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits:   {cpu: 2000m, memory: 2Gi}
+
+bridge:
+  image: ghcr.io/rashesh91/ai-ivr-nlp/bridge:latest
+  replicas: 1
+  env:
+    NLP_URL: http://nlp-service:8080
+    FREESWITCH_HOST: freeswitch.internal
+    FREESWITCH_PORT: "8021"
+    CONFIDENCE_THRESHOLD: "0.65"
+
+ollama:
+  image: ollama/ollama:latest
+  replicas: 1
+  port: 11434
+  model: mistral:7b
+  resources:
+    requests: {cpu: 2000m, memory: 8Gi}
+    limits:   {cpu: 4000m, memory: 12Gi}
+
+ingress:
+  enabled: true
+  host: ivr-nlp.your-domain.com
+  annotations:
+    kubernetes.io/ingress.class: nginx

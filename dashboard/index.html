@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI IVR NLP — Live Detection Demo</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:      #0f172a;
+  --surface: #1e293b;
+  --border:  #334155;
+  --text:    #e2e8f0;
+  --muted:   #94a3b8;
+  --accent:  #8b5cf6;
+  --green:   #22c55e;
+  --yellow:  #eab308;
+  --red:     #ef4444;
+  --blue:    #3b82f6;
+  --cyan:    #06b6d4;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+
+/* ── Header ── */
+header{background:linear-gradient(135deg,#1e1b4b 0%,#312e81 50%,#1e1b4b 100%);
+  padding:1.5rem 2rem;display:flex;align-items:center;gap:1rem;
+  border-bottom:1px solid var(--border)}
+header .icon{font-size:2rem}
+header h1{font-size:1.5rem;font-weight:700;color:#c4b5fd}
+header p{color:var(--muted);font-size:.85rem;margin-top:.2rem}
+.badge-live{background:#7c3aed;color:#ddd6fe;font-size:.7rem;padding:.15rem .5rem;
+  border-radius:9999px;text-transform:uppercase;letter-spacing:.05em;margin-left:.5rem}
+
+/* ── Tabs ── */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);padding:0 2rem;background:var(--surface)}
+.tab{padding:.75rem 1.5rem;cursor:pointer;font-size:.9rem;color:var(--muted);
+  border-bottom:2px solid transparent;transition:all .2s;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tab.active{color:#c4b5fd;border-bottom-color:#8b5cf6}
+
+/* ── Content ── */
+.content{padding:2rem;max-width:1200px;margin:0 auto}
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+
+/* ── Cards ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:.75rem;padding:1.5rem}
+.card h3{font-size:1rem;font-weight:600;color:var(--muted);text-transform:uppercase;
+  letter-spacing:.05em;margin-bottom:1rem}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+@media(max-width:700px){.grid-2,.grid-3{grid-template-columns:1fr}}
+
+/* ── Stat cards ── */
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:.75rem;
+  padding:1.25rem;text-align:center}
+.stat-card .value{font-size:2rem;font-weight:700;color:#c4b5fd}
+.stat-card .label{font-size:.8rem;color:var(--muted);margin-top:.25rem}
+
+/* ── Demo ── */
+.demo-area{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start}
+@media(max-width:800px){.demo-area{grid-template-columns:1fr}}
+
+textarea{width:100%;background:#0f172a;border:1px solid var(--border);border-radius:.5rem;
+  color:var(--text);padding:1rem;font-size:.95rem;resize:vertical;min-height:110px;
+  font-family:inherit;line-height:1.6}
+textarea:focus{outline:none;border-color:#7c3aed}
+
+.btn{background:#7c3aed;color:#fff;border:none;padding:.65rem 1.5rem;border-radius:.5rem;
+  font-size:.9rem;font-weight:600;cursor:pointer;transition:background .2s}
+.btn:hover{background:#6d28d9}
+.btn:disabled{background:#334155;cursor:not-allowed;color:var(--muted)}
+.btn-sm{padding:.4rem .9rem;font-size:.8rem}
+
+.samples{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.sample-btn{background:#1e293b;border:1px solid var(--border);color:var(--muted);
+  padding:.35rem .8rem;border-radius:.5rem;font-size:.78rem;cursor:pointer;transition:all .2s}
+.sample-btn:hover{border-color:#7c3aed;color:var(--text)}
+
+/* ── Result card ── */
+.result-card{background:#0f172a;border:1px solid var(--border);border-radius:.75rem;padding:1.5rem;
+  min-height:220px;transition:border-color .3s}
+.result-card.has-result{border-color:#7c3aed}
+.result-placeholder{color:var(--muted);font-size:.85rem;padding-top:2rem;text-align:center}
+.result-placeholder span{font-size:2.5rem;display:block;margin-bottom:.5rem}
+
+.lang-badge,.intent-badge{display:inline-block;padding:.3rem .8rem;border-radius:.4rem;
+  font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.5rem}
+.lang-badge{background:#312e81;color:#c4b5fd}
+.intent-badge.complaint{background:#7f1d1d;color:#fca5a5}
+.intent-badge.installation{background:#1e3a5f;color:#93c5fd}
+.intent-badge.delivery{background:#1e4d2b;color:#86efac}
+.intent-badge.warranty{background:#3b2600;color:#fcd34d}
+.intent-badge.billing{background:#2d1b4e;color:#c084fc}
+.intent-badge.general_inquiry{background:#1e3a5f;color:#67e8f9}
+.intent-badge.emergency{background:#450a0a;color:#fca5a5}
+
+.result-row{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem}
+.result-label{color:var(--muted);font-size:.82rem;width:90px;flex-shrink:0}
+.result-value{font-weight:600;color:var(--text)}
+
+.conf-bar-outer{flex:1;background:#334155;border-radius:9999px;height:8px}
+.conf-bar-inner{height:8px;border-radius:9999px;transition:width .5s ease}
+.conf-high{background:#22c55e}
+.conf-mid{background:#eab308}
+.conf-low{background:#ef4444}
+
+.route-box{background:#1e293b;border:1px solid var(--border);border-radius:.5rem;
+  padding:.75rem 1rem;margin-top:.5rem;display:flex;align-items:center;gap:.5rem}
+.route-icon{font-size:1.2rem}
+.route-label{color:var(--muted);font-size:.78rem}
+.route-target{font-weight:700;color:#22c55e;font-size:1rem}
+
+.transcript-box{background:#1e293b;border:1px solid var(--border);border-radius:.5rem;
+  padding:.75rem 1rem;font-size:.82rem;color:var(--muted);margin-top:.75rem;font-style:italic}
+
+.spinner{display:none;width:20px;height:20px;border:2px solid #334155;
+  border-top-color:#8b5cf6;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Table ── */
+table{width:100%;border-collapse:collapse;font-size:.82rem}
+th{text-align:left;padding:.6rem .75rem;color:var(--muted);font-weight:600;
+  border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:.6rem .75rem;border-bottom:1px solid #1e293b;vertical-align:middle}
+tr:hover td{background:#1e293b}
+.text-muted{color:var(--muted)}
+.conf-pill{padding:.15rem .5rem;border-radius:.3rem;font-size:.75rem;font-weight:600}
+.conf-pill.high{background:#14532d;color:#86efac}
+.conf-pill.mid{background:#3b2f00;color:#fcd34d}
+.conf-pill.low{background:#450a0a;color:#fca5a5}
+
+/* ── Code block ── */
+.code-block{background:#0f172a;border:1px solid var(--border);border-radius:.5rem;
+  padding:1rem 1.25rem;font-family:'Courier New',monospace;font-size:.8rem;
+  color:#a5f3fc;overflow-x:auto;line-height:1.7}
+.code-block .comment{color:#64748b}
+.code-block .kw{color:#c084fc}
+.code-block .str{color:#86efac}
+.code-block .fn{color:#fbbf24}
+
+/* ── Misc ── */
+.section-title{font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:1rem}
+.help-text{color:var(--muted);font-size:.82rem;line-height:1.6}
+.mt{margin-top:1rem}
+.mt2{margin-top:1.5rem}
+.divider{border:none;border-top:1px solid var(--border);margin:1.5rem 0}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="icon">🤖</div>
+  <div>
+    <h1>AI IVR NLP Service <span class="badge-live">Live</span></h1>
+    <p>Multilingual voice intent detection for FreeSWITCH / Asterisk IVR — Whisper + Mistral 7B</p>
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('demo')">🎯 Live Demo</div>
+  <div class="tab" onclick="switchTab('analytics')">📊 Analytics</div>
+  <div class="tab" onclick="switchTab('integration')">🔌 Integration</div>
+</div>
+
+<!-- ══════════════════ TAB: DEMO ══════════════════ -->
+<div id="tab-demo" class="tab-pane active">
+<div class="content">
+
+  <div class="demo-area">
+
+    <!-- Input side -->
+    <div>
+      <div class="card">
+        <h3>Caller Input</h3>
+        <textarea id="inputText" placeholder="Type what a caller might say in any language...
+Examples:
+• My wash basin is leaking since two weeks
+• Mujhe installation ke liye technician chahiye
+• Mara tap ma thi paani aave 6e, repair karvo 6e"></textarea>
+        <div style="display:flex;align-items:center;gap:.75rem;margin-top:.75rem">
+          <button class="btn" id="detectBtn" onclick="runDetection()">Detect Language + Intent</button>
+          <button class="btn btn-sm" onclick="clearAll()" style="background:#334155">Clear</button>
+        </div>
+
+        <div class="samples">
+          <span style="font-size:.75rem;color:var(--muted);align-self:center">Try:</span>
+          <button class="sample-btn" onclick="fillSample('en_complaint')">🇬🇧 Complaint</button>
+          <button class="sample-btn" onclick="fillSample('hi_installation')">🇮🇳 Hindi Install</button>
+          <button class="sample-btn" onclick="fillSample('gu_delivery')">Gujarati Delivery</button>
+          <button class="sample-btn" onclick="fillSample('ta_warranty')">Tamil Warranty</button>
+          <button class="sample-btn" onclick="fillSample('te_complaint')">Telugu Complaint</button>
+          <button class="sample-btn" onclick="fillSample('emergency')">🚨 Emergency</button>
+        </div>
+      </div>
+
+      <div class="card mt" style="font-size:.82rem">
+        <h3>How It Works</h3>
+        <p class="help-text">
+          1. Text is sent to <strong>Mistral 7B</strong> running locally via Ollama.<br>
+          2. The LLM detects: language, intent, confidence score, and reason.<br>
+          3. The routing engine maps the intent to the correct call queue.<br>
+          4. If confidence &lt; 0.65, the call falls back to the DTMF menu.<br><br>
+          With audio input (<code>POST /detect/audio</code>), <strong>Whisper</strong> transcribes the
+          recording first, then the same NLP pipeline runs.
+        </p>
+      </div>
+    </div>
+
+    <!-- Result side -->
+    <div>
+      <div class="card" style="padding:0">
+        <div style="padding:1rem 1.5rem;border-bottom:1px solid var(--border)">
+          <h3 style="margin:0">Detection Result</h3>
+        </div>
+        <div style="padding:1.5rem">
+          <div class="spinner" id="spinner"></div>
+          <div id="resultPlaceholder" class="result-placeholder">
+            <span>🎙️</span>
+            Type a caller phrase and click <strong>Detect</strong>
+          </div>
+          <div id="resultContent" style="display:none">
+            <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem">
+              <span class="lang-badge" id="langBadge">—</span>
+              <span class="intent-badge" id="intentBadge">—</span>
+            </div>
+
+            <div class="result-row">
+              <span class="result-label">Language</span>
+              <span class="result-value" id="rLang">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Intent</span>
+              <span class="result-value" id="rIntent">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Confidence</span>
+              <div style="flex:1">
+                <div style="display:flex;align-items:center;gap:.75rem">
+                  <div class="conf-bar-outer" style="flex:1">
+                    <div class="conf-bar-inner" id="confBar" style="width:0%"></div>
+                  </div>
+                  <span id="confPct" style="font-weight:600;min-width:38px;text-align:right">—</span>
+                </div>
+              </div>
+            </div>
+            <div class="result-row">
+              <span class="result-label">Reason</span>
+              <span class="result-value" id="rReason" style="font-size:.83rem;color:var(--muted)">—</span>
+            </div>
+
+            <div class="route-box">
+              <span class="route-icon">📞</span>
+              <div>
+                <div class="route-label">Routed to</div>
+                <div class="route-target" id="rRoute">—</div>
+              </div>
+            </div>
+
+            <div id="fallbackWarn" style="display:none;margin-top:.75rem;background:#3b0764;
+              border:1px solid #7c3aed;border-radius:.5rem;padding:.6rem .9rem;font-size:.8rem;color:#ddd6fe">
+              ⚠️ Confidence below threshold — call would fall back to DTMF menu
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Service health -->
+      <div class="card mt" style="font-size:.82rem">
+        <h3>Service Status</h3>
+        <div style="display:flex;gap:1.5rem">
+          <div>
+            <span style="font-size:.75rem;color:var(--muted)">OLLAMA</span><br>
+            <span id="healthOllama" style="font-weight:600">checking…</span>
+          </div>
+          <div>
+            <span style="font-size:.75rem;color:var(--muted)">WHISPER</span><br>
+            <span id="healthWhisper" style="font-weight:600">checking…</span>
+          </div>
+          <div>
+            <span style="font-size:.75rem;color:var(--muted)">MODEL</span><br>
+            <span id="healthModel" style="font-weight:600;color:var(--muted)">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════ TAB: ANALYTICS ══════════════════ -->
+<div id="tab-analytics" class="tab-pane">
+<div class="content">
+
+  <div class="grid-3" style="margin-bottom:1.5rem">
+    <div class="stat-card">
+      <div class="value" id="statTotal">—</div>
+      <div class="label">Total Detections</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" id="statConf">—</div>
+      <div class="label">Avg Confidence</div>
+    </div>
+    <div class="stat-card">
+      <div class="value" id="statFallback">—</div>
+      <div class="label">Fallback Rate</div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:1.5rem">
+    <div class="card">
+      <h3>Language Distribution</h3>
+      <canvas id="langChart" height="220"></canvas>
+    </div>
+    <div class="card">
+      <h3>Intent Distribution</h3>
+      <canvas id="intentChart" height="220"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Recent Detections</h3>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Call ID</th>
+            <th>Language</th>
+            <th>Intent</th>
+            <th>Confidence</th>
+            <th>Route</th>
+            <th>Transcript</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="recentTable">
+          <tr><td colspan="7" class="text-muted" style="text-align:center;padding:2rem">
+            No detections yet — try the Live Demo tab
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- ══════════════════ TAB: INTEGRATION ══════════════════ -->
+<div id="tab-integration" class="tab-pane">
+<div class="content">
+
+  <div class="card" style="margin-bottom:1.5rem">
+    <div class="section-title">Add to Your Existing FreeSWITCH IVR</div>
+    <p class="help-text" style="margin-bottom:1rem">
+      Replace DTMF language selection with voice NLP in <strong>one step</strong>.
+      The ESL bridge intercepts every incoming call, records the caller's opening statement,
+      and transfers to the correct queue — no changes to your existing dial-plan needed.
+    </p>
+    <div class="code-block">
+<span class="comment"># In your FreeSWITCH IVR application (Python ESL handler):</span>
+<span class="comment"># Before (DTMF-based, 15% drop rate at language selection):</span>
+session.streamFile(<span class="str">"press_1_english_2_hindi.wav"</span>)
+digit = session.getDigits(1, <span class="str">""</span>, 5000)
+<span class="kw">if</span> digit == <span class="str">"1"</span>: language = <span class="str">"english"</span>
+<span class="kw">elif</span> digit == <span class="str">"2"</span>: language = <span class="str">"hindi"</span>
+
+<span class="comment"># After (NLP-based — caller speaks freely, no button press):</span>
+<span class="comment"># Just start the bridge service — it handles all routing automatically</span>
+<span class="comment"># Optional: call the API directly from your existing ESL script:</span>
+
+<span class="kw">import</span> requests, json
+session.streamFile(<span class="str">"please_describe_your_problem.wav"</span>)
+rec_path = session.recordFile(<span class="str">"/tmp/{}.wav"</span>.format(uuid), 8, 500, 2)
+result = requests.post(<span class="str">"http://nlp-service:8080/detect/audio"</span>,
+    files={<span class="str">"file"</span>: open(rec_path, <span class="str">"rb"</span>)}).json()
+session.execute(<span class="str">"transfer"</span>, QUEUE_MAP[result[<span class="str">"intent"</span>]])
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:1.5rem">
+    <div class="card">
+      <div class="section-title">Routing Map</div>
+      <table>
+        <thead>
+          <tr><th>Detected Intent</th><th>Queue Extension</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="intent-badge complaint">complaint</span></td><td>complaint_queue</td></tr>
+          <tr><td><span class="intent-badge installation">installation</span></td><td>installation_queue</td></tr>
+          <tr><td><span class="intent-badge delivery">delivery</span></td><td>delivery_queue</td></tr>
+          <tr><td><span class="intent-badge warranty">warranty</span></td><td>warranty_queue</td></tr>
+          <tr><td><span class="intent-badge billing">billing</span></td><td>billing_queue</td></tr>
+          <tr><td><span class="intent-badge general_inquiry">general inquiry</span></td><td>info_queue</td></tr>
+          <tr><td><span class="intent-badge emergency">emergency</span></td><td>emergency_queue</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="section-title">API Endpoints</div>
+      <table>
+        <thead>
+          <tr><th>Endpoint</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>POST /detect/text</code></td><td>Detect from transcript text</td></tr>
+          <tr><td><code>POST /detect/audio</code></td><td>Detect from WAV/MP3 file</td></tr>
+          <tr><td><code>GET /stats</code></td><td>Aggregated detection stats</td></tr>
+          <tr><td><code>GET /health</code></td><td>Whisper + Ollama health</td></tr>
+          <tr><td><code>GET /intents</code></td><td>List supported intents</td></tr>
+          <tr><td><code>GET /languages</code></td><td>List supported languages</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Quick Start (Docker Compose)</div>
+    <div class="code-block">
+git clone https://github.com/rashesh91/ai-ivr-nlp.git
+cd ai-ivr-nlp
+docker compose up -d
+<span class="comment"># Wait for Ollama to pull Mistral 7B (~4GB first run)</span>
+docker compose logs -f ollama
+<span class="comment"># Open dashboard</span>
+open http://localhost:8080
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+const SAMPLES = {
+  en_complaint:    "My wash basin has been leaking from the base for two weeks. Two technicians already visited but the problem persists.",
+  hi_installation: "Namaste, mujhe apne naye bathroom mein faucet install karna hai. Kya aap ek technician bhej sakte hain?",
+  gu_delivery:     "Mane order karela shower set ni delivery nathi avi. Ek aathvadiya thai gayu. Kyare aavse?",
+  ta_warranty:     "Enoda shower set oru varusham illama kedu pattuthu. Warranty irukku, free replace pannunga.",
+  te_complaint:    "Namaskaaram, naaku bathroom lo tap leek avutundi. Rendu sarlu technician vaccharu, saripovatle.",
+  emergency:       "This is urgent. The pipe burst and water is flooding my entire bathroom. I need emergency help now.",
+};
+
+const CHART_COLORS = ['#8b5cf6','#3b82f6','#22c55e','#eab308','#ef4444','#06b6d4','#f97316'];
+
+let langChart, intentChart;
+
+function fillSample(key) {
+  document.getElementById('inputText').value = SAMPLES[key] || '';
+}
+
+function clearAll() {
+  document.getElementById('inputText').value = '';
+  document.getElementById('resultPlaceholder').style.display = 'block';
+  document.getElementById('resultContent').style.display = 'none';
+  document.querySelector('.result-card')?.classList.remove('has-result');
+}
+
+async function runDetection() {
+  const text = document.getElementById('inputText').value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById('detectBtn');
+  const spinner = document.getElementById('spinner');
+  btn.disabled = true;
+  btn.textContent = 'Detecting…';
+  spinner.style.display = 'block';
+  document.getElementById('resultPlaceholder').style.display = 'none';
+  document.getElementById('resultContent').style.display = 'none';
+
+  try {
+    const resp = await fetch('/detect/text', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({text}),
+    });
+    if (!resp.ok) throw new Error(await resp.text());
+    const r = await resp.json();
+    renderResult(r);
+  } catch (e) {
+    alert('Detection failed: ' + e.message);
+    document.getElementById('resultPlaceholder').style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Detect Language + Intent';
+    spinner.style.display = 'none';
+  }
+}
+
+function renderResult(r) {
+  document.getElementById('resultContent').style.display = 'block';
+
+  // Badges
+  const lb = document.getElementById('langBadge');
+  lb.textContent = r.language.toUpperCase();
+
+  const ib = document.getElementById('intentBadge');
+  ib.textContent = r.intent.replace('_', ' ').toUpperCase();
+  ib.className = 'intent-badge ' + r.intent;
+
+  document.getElementById('rLang').textContent   = capitalize(r.language);
+  document.getElementById('rIntent').textContent = r.intent.replace(/_/g, ' ').replace(/\b\w/g,c=>c.toUpperCase());
+  document.getElementById('rReason').textContent = r.reason || '—';
+  document.getElementById('rRoute').textContent  = r.routed_to || '—';
+
+  // Confidence bar
+  const pct = Math.round(r.confidence * 100);
+  const bar = document.getElementById('confBar');
+  bar.style.width = pct + '%';
+  bar.className = 'conf-bar-inner ' +
+    (r.confidence >= 0.8 ? 'conf-high' : r.confidence >= 0.6 ? 'conf-mid' : 'conf-low');
+  document.getElementById('confPct').textContent = pct + '%';
+  document.getElementById('confPct').style.color =
+    r.confidence >= 0.8 ? '#22c55e' : r.confidence >= 0.6 ? '#eab308' : '#ef4444';
+
+  // Fallback warning
+  document.getElementById('fallbackWarn').style.display = r.confidence < 0.65 ? 'block' : 'none';
+}
+
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// ── Analytics ─────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const s = await fetch('/stats').then(r => r.json());
+
+    document.getElementById('statTotal').textContent    = s.total_detections;
+    document.getElementById('statConf').textContent     = (s.avg_confidence * 100).toFixed(1) + '%';
+    document.getElementById('statFallback').textContent = (s.fallback_rate * 100).toFixed(1) + '%';
+
+    renderPie('langChart', s.languages,  langChart,   c => { langChart = c; });
+    renderPie('intentChart', s.intents, intentChart, c => { intentChart = c; });
+    renderTable(s.recent || []);
+  } catch (e) {
+    console.warn('Stats load failed:', e);
+  }
+}
+
+function renderPie(canvasId, data, existing, setter) {
+  const labels = Object.keys(data);
+  const values = Object.values(data);
+  if (!labels.length) return;
+
+  if (existing) existing.destroy();
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  setter(new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: CHART_COLORS.slice(0, labels.length),
+        borderColor: '#0f172a',
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      plugins: {legend: {labels: {color: '#94a3b8', font: {size: 12}}}},
+      cutout: '60%',
+    }
+  }));
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById('recentTable');
+  if (!rows.length) return;
+  tbody.innerHTML = rows.map(r => {
+    const conf = r.confidence;
+    const cls = conf >= 0.8 ? 'high' : conf >= 0.6 ? 'mid' : 'low';
+    const text = (r.transcript || '').substring(0, 45);
+    const ts = r.timestamp ? r.timestamp.replace('T',' ').substring(0,19) : '';
+    return `<tr>
+      <td class="text-muted" style="font-size:.75rem">${(r.call_id||'').substring(0,8)}</td>
+      <td><span class="lang-badge" style="font-size:.7rem">${r.language}</span></td>
+      <td><span class="intent-badge ${r.intent}" style="font-size:.7rem">${r.intent}</span></td>
+      <td><span class="conf-pill ${cls}">${(conf*100).toFixed(0)}%</span></td>
+      <td class="text-muted" style="font-size:.75rem">${r.routed_to||''}</td>
+      <td class="text-muted" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${text}…</td>
+      <td class="text-muted">${ts}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Health ─────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const h = await fetch('/health').then(r => r.json());
+    const ok = v => v ? '<span style="color:#22c55e">● Online</span>' : '<span style="color:#ef4444">● Offline</span>';
+    document.getElementById('healthOllama').innerHTML  = ok(h.ollama);
+    document.getElementById('healthWhisper').innerHTML = ok(h.whisper);
+    document.getElementById('healthModel').textContent = h.model || '—';
+  } catch (e) {
+    ['healthOllama','healthWhisper'].forEach(id => {
+      document.getElementById(id).innerHTML = '<span style="color:#ef4444">● Offline</span>';
+    });
+  }
+}
+
+// ── Tab switching ──────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  if (name === 'analytics') loadStats();
+}
+
+// Enter key to detect
+document.addEventListener('DOMContentLoaded', () => {
+  checkHealth();
+  setInterval(checkHealth, 30000);
+  document.getElementById('inputText').addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key === 'Enter') runDetection();
+  });
+});
+</script>
+</body>
+</html>

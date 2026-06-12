@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nlp
+  labels:
+    app: ai-ivr-nlp
+spec:
+  replicas: {{ .Values.nlp.replicas }}
+  selector:
+    matchLabels:
+      app: nlp
+  template:
+    metadata:
+      labels:
+        app: nlp
+    spec:
+      containers:
+      - name: nlp
+        image: {{ .Values.nlp.image }}
+        ports:
+        - containerPort: {{ .Values.nlp.port }}
+        env:
+        {{- range $k, $v := .Values.nlp.env }}
+        - name: {{ $k }}
+          value: {{ $v | quote }}
+        {{- end }}
+        resources:
+          {{- toYaml .Values.nlp.resources | nindent 10 }}
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: {{ .Values.nlp.port }}
+          initialDelaySeconds: 20
+          periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nlp-service
+spec:
+  selector:
+    app: nlp
+  ports:
+  - port: {{ .Values.nlp.port }}
+    targetPort: {{ .Values.nlp.port }}

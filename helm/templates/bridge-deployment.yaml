@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bridge
+  labels:
+    app: ai-ivr-nlp
+spec:
+  replicas: {{ .Values.bridge.replicas }}
+  selector:
+    matchLabels:
+      app: bridge
+  template:
+    metadata:
+      labels:
+        app: bridge
+    spec:
+      containers:
+      - name: bridge
+        image: {{ .Values.bridge.image }}
+        env:
+        {{- range $k, $v := .Values.bridge.env }}
+        - name: {{ $k }}
+          value: {{ $v | quote }}
+        {{- end }}
+        - name: FREESWITCH_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: ai-ivr-nlp-secret
+              key: freeswitch-password
